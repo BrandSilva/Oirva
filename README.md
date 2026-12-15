@@ -25,7 +25,7 @@ Oirva escucha una entrada de audio y reconoce fragmentos de grabaciones que tú 
 
 | Canal | Configuración |
 | --- | --- |
-| Telegram | Introduce el token del bot. El destinatario inicia el chat con `/start`. Aprueba su ID desde Notificaciones. Los administradores pueden consultar `/help`. |
+| Telegram | Introduce el token del bot. El destinatario inicia el chat con `/start`. Aprueba su ID desde Notificaciones. Los administradores pueden ver nombres, alias e identificadores con `/users` y consultar `/help`. |
 | Discord | Guarda el webhook de un canal de Discord. |
 | WhatsApp Business | Configura un token de Meta, el ID del número emisor, el destinatario internacional, el idioma y una plantilla aprobada con un parámetro de texto en el cuerpo. |
 

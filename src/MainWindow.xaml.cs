@@ -467,7 +467,7 @@ public partial class MainWindow : Window
         delivery.Bot = "Desactivado";
         if (!p.Telegram || p.Token == "") return;
         bot = new();
-        _ = delivery.Poll(p, Command, bot.Token);
+        _ = delivery.Poll(p, Command, UpdateUsers, bot.Token);
     }
     void SaveChannels(object sender, RoutedEventArgs e)
     {
@@ -497,10 +497,21 @@ public partial class MainWindow : Window
     {
         var audience = p.Admins.Union(p.Verified).Union(p.Extra).ToArray();
         Audience.Text = $"{audience.Length} destinatarios · {p.Pending.Count} pendientes · {audience.Intersect(p.Banned).Count()} con comandos bloqueados que reciben alertas";
-        Users.ItemsSource = p.Pending.Union(audience).Union(p.Banned).Union(p.Subscribers).Select(id =>
-            $"{id}    {(p.Admins.Contains(id) ? "Administrador" : p.Verified.Contains(id) ? "Verificado" : p.Extra.Contains(id) ? "Adicional" : p.Pending.Contains(id) ? "Pendiente" : "Sin alertas")} {(p.Banned.Contains(id) ? " · Bloqueado" : "")}").ToList();
+        var selected = (Users.SelectedItem as UserRow)?.Id;
+        var rows = p.Pending.Union(audience).Union(p.Banned).Union(p.Subscribers).Select(id =>
+        {
+            string role = p.Admins.Contains(id) ? "Administrador" : p.Verified.Contains(id) ? "Verificado" :
+                p.Extra.Contains(id) ? "Adicional" : p.Pending.Contains(id) ? "Pendiente" : "Sin alertas";
+            if (p.Banned.Contains(id)) role += " · Bloqueado";
+            return new UserRow(id, $"{p.Contact(id)}  ·  {role}");
+        }).ToList();
+        Users.ItemsSource = rows;
+        if (selected != null && UserId.Text == selected.ToString()) Users.SelectedItem = rows.Find(row => row.Id == selected);
     }
-    void PickUser(object sender, SelectionChangedEventArgs e) { if (Users.SelectedItem is string line) UserId.Text = line.Split(' ')[0]; }
+    void PickUser(object sender, SelectionChangedEventArgs e)
+    {
+        if (Users.SelectedItem is UserRow row) UserId.Text = row.Id.ToString();
+    }
     void Remove(long id)
     {
         p.Verified.Remove(id);
@@ -533,7 +544,7 @@ public partial class MainWindow : Window
             if (p.Admins.Contains(id) || p.Verified.Contains(id) || p.Extra.Contains(id)) Reply("Alertas activas.");
             else
             {
-                if (p.Pending.Add(id)) foreach (long admin in p.Admins) delivery.Reply(p.Token, admin, $"Solicitud {id} · /verify {id}");
+                if (p.Pending.Add(id)) foreach (long admin in p.Admins) delivery.Reply(p.Token, admin, $"Solicitud de {p.Contact(id)} · /verify {id}");
                 Reply("Solicitud pendiente de aprobación.");
             }
         }
@@ -545,8 +556,8 @@ public partial class MainWindow : Window
         else if (cmd == "/iniciar") { Start(); Reply(live == null ? "Falta una referencia." : "Iniciando escucha."); }
         else if (cmd == "/history") Reply(journal.Count() == 0 ? "Sin detecciones." : string.Join("\n", journal.Read(0, 10)));
         else if (cmd == "/clear") { journal.Delete(); History(); Reply("Historial borrado."); }
-        else if (cmd == "/users") Reply($"Pendientes: {string.Join(", ", p.Pending)}\nVerificados: {string.Join(", ", p.Verified)}\nAdicionales: {string.Join(", ", p.Extra)}");
-        else if (cmd == "/blacklist") Reply("Bloqueados: " + string.Join(", ", p.Banned));
+        else if (cmd == "/users") Reply(p.UserList());
+        else if (cmd == "/blacklist") Reply(p.Group("Bloqueados", p.Banned));
         else if (cmd == "/interfaz") { RefreshDevices(); Reply(string.Join("\n", Devices.Items.Cast<Input>().Select((x, i) => $"{i} · {x.Name}"))); }
         else if (args.Length == 2 && long.TryParse(args[1], out long target) && cmd == "/setaudio" && target >= 0 && target < Devices.Items.Count) { Devices.SelectedIndex = (int)target; Reply(p.DeviceName); }
         else if (args.Length == 2 && long.TryParse(args[1], out target) && target > 0 && !p.Admins.Contains(target))

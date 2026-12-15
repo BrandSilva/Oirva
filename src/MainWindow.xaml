@@ -110,7 +110,7 @@
         <TextBlock Text="Oirva" FontWeight="Bold" FontSize="24" Foreground="White" Margin="9,2,0,0" />
       </StackPanel>
       <StackPanel DockPanel.Dock="Bottom" Margin="23,20">
-        <TextBlock Text="OIRVA   /   1.2" FontWeight="Bold" Foreground="#AFAFAF" />
+        <TextBlock Text="OIRVA   /   1.2.1" FontWeight="Bold" Foreground="#AFAFAF" />
         <Button x:Name="UpdateButton" Content="Buscar versión" Click="UpdateApp" Padding="6,9" FontSize="13"/><TextBlock x:Name="UpdateInfo" Foreground="#BBBBBB" FontSize="12"/>
       </StackPanel>
       <StackPanel x:Name="Nav" Margin="12,0,5,0">

@@ -7,7 +7,7 @@ using System.Threading.Channels;
 
 namespace Oirva;
 
-sealed class Profile
+sealed partial class Profile
 {
     public string Device { get; set; } = "";
     public string DeviceName { get; set; } = "Predeterminada de Windows";
@@ -147,7 +147,7 @@ sealed class Delivery
             foreach (long id in p.Admins.Union(p.Verified).Union(p.Extra)) Reply(p.Token, id, message);
         if (p.Discord && p.Webhook.StartsWith("https://discord.com/api/webhooks/")) Add(p.Webhook, new { content = message, allowed_mentions = new { parse = Array.Empty<string>() } });
     }
-    public async Task Poll(Profile p, Action<long, string> command, CancellationToken cancel)
+    public async Task Poll(Profile p, Action<long, string> command, Action refresh, CancellationToken cancel)
     {
         while (!cancel.IsCancellationRequested)
         {
@@ -167,11 +167,22 @@ sealed class Delivery
                 Bot = "Activo";
                 foreach (var update in doc.RootElement.GetProperty("result").EnumerateArray())
                 {
-                    if (update.TryGetProperty("message", out var m) && m.TryGetProperty("text", out var text)
-                       && m.GetProperty("chat").GetProperty("type").GetString() == "private"
-                       && m.GetProperty("from").GetProperty("id").GetInt64() == m.GetProperty("chat").GetProperty("id").GetInt64()
-                       && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - m.GetProperty("date").GetInt64() < 300)
-                        command(m.GetProperty("chat").GetProperty("id").GetInt64(), text.GetString()!);
+                    if (update.TryGetProperty("message", out var m) && m.TryGetProperty("from", out var from)
+                        && m.GetProperty("chat").GetProperty("type").GetString() == "private"
+                        && from.GetProperty("id").GetInt64() == m.GetProperty("chat").GetProperty("id").GetInt64())
+                    {
+                        long id = from.GetProperty("id").GetInt64();
+                        string text = m.TryGetProperty("text", out var body) ? body.GetString()?.Trim() ?? "" : "";
+                        bool recent = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - m.GetProperty("date").GetInt64() < 300;
+                        if (p.Admins.Contains(id) || p.Pending.Contains(id) || p.Verified.Contains(id) ||
+                            p.Extra.Contains(id) || p.Subscribers.Contains(id) || (recent && text.Split(' ')[0].Equals("/start", StringComparison.OrdinalIgnoreCase)))
+                        {
+                            var previous = p.Contact(id);
+                            p.Remember(id, from);
+                            if (previous != p.Contact(id)) refresh();
+                        }
+                        if (recent && text.StartsWith('/')) command(id, text);
+                    }
                     p.Offset = update.GetProperty("update_id").GetInt64() + 1;
                     p.Save();
                 }

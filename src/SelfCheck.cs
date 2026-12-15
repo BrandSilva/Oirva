@@ -7,6 +7,14 @@ static class SelfCheck
 {
     public static string Run(Profile p)
     {
+        var contacts = new Profile();
+        contacts.Verified.Add(123);
+        contacts.Contacts["123"] = System.Text.Json.JsonSerializer.SerializeToElement("ID: <code>123</code> @demo (Ana López)");
+        if (!contacts.UserList().Contains("Ana López  @demo  ·  ID 123")) throw new InvalidDataException("Contacto anterior");
+        contacts.Remember(123, System.Text.Json.JsonSerializer.SerializeToElement(new { first_name = "Ana", last_name = "Ruiz" }));
+        if (contacts.UserList().Contains("@demo") || !contacts.UserList().Contains("Ana Ruiz  ·  ID 123") || !contacts.Contact(456).Contains("ID 456"))
+            throw new InvalidDataException("Actualización de contacto");
+        int known = p.Admins.Union(p.Verified).Union(p.Extra).Count(id => !p.Contact(id).StartsWith("Sin nombre"));
         var detector = new Detector();
         if (p.Files.Count == 0)
         {
@@ -48,7 +56,7 @@ static class SelfCheck
             var listener = new Listener();
             try { listener.Run(Listener.Output, "", detector, _ => { }, timeout.Token).GetAwaiter().GetResult(); }
             catch (OperationCanceledException) { }
-            return "Historial OK. Ganancia OK. WASAPI: " + listener.Status + ". " + RunAudio(p, path);
+            return $"Contactos OK ({known} nombres). Historial OK. Ganancia OK. WASAPI: " + listener.Status + ". " + RunAudio(p, path);
         }
         finally
         {
