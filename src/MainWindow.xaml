@@ -1,0 +1,318 @@
+<Window xmlns:local="clr-namespace:Oirva" x:Class="Oirva.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Oirva" Background="#090909" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" Width="1100" Height="770" MinWidth="860" MinHeight="580" WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="14" Foreground="#FAFAFA">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="#252525"/>
+      <Setter Property="BorderBrush" Value="#484848"/>
+      <Setter Property="Foreground" Value="#FAFAFA"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="Padding" Value="15,9"/>
+      <Setter Property="Margin" Value="0,3,8,3"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Face" CornerRadius="7" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center">
+                <TextBlock x:Name="Glyph" Foreground="{TemplateBinding Foreground}" Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" FontSize="16" Margin="0,0,10,0"/>
+                <TextBlock Text="{TemplateBinding Content}" TextWrapping="NoWrap" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
+              </StackPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="Tag" Value="{x:Null}"><Setter TargetName="Glyph" Property="Visibility" Value="Collapsed"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="#DDDDDD"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="White"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Opacity" Value=".75"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value=".6"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="#FAFAFA"/>
+      <Setter Property="BorderBrush" Value="#FFFFFF"/>
+      <Setter Property="Foreground" Value="#090909"/>
+    </Style>
+    <Style TargetType="ListBox">
+      <Setter Property="Foreground" Value="White"/><Setter Property="Background" Value="#101010"/><Setter Property="BorderBrush" Value="#393939"/>
+    </Style>
+    <Style TargetType="ListBoxItem">
+      <Setter Property="Foreground" Value="#F1F1F1"/><Setter Property="Padding" Value="10,7"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+        <Border x:Name="Row" Background="Transparent" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#242424"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="#414141"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
+        <Grid>
+          <ToggleButton IsChecked="{Binding IsDropDownOpen,Mode=TwoWay,RelativeSource={RelativeSource TemplatedParent}}" Focusable="False">
+            <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border BorderThickness="1" CornerRadius="6" BorderBrush="#474747" Background="#101010"/></ControlTemplate></ToggleButton.Template>
+          </ToggleButton>
+          <ContentPresenter Margin="12,10,36,10" Content="{TemplateBinding SelectionBoxItem}" IsHitTestVisible="False" TextElement.Foreground="White"/>
+          <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0" FontFamily="Segoe MDL2 Assets" Text="&#xE70D;" IsHitTestVisible="False"/>
+          <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True">
+            <Border Background="#202020" BorderThickness="1" BorderBrush="#484848" MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}">
+              <ScrollViewer MaxHeight="280"><ItemsPresenter/></ScrollViewer>
+            </Border>
+          </Popup>
+        </Grid>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ComboBoxItem">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
+        <Border x:Name="Option" Background="#202020" Padding="12,9"><ContentPresenter/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Option" Property="Background" Value="#444444"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style TargetType="CheckBox"><Setter Property="Foreground" Value="White"/>
+      <Setter Property="Margin" Value="0,9" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style TargetType="TextBox"><Setter Property="Foreground" Value="White"/><Setter Property="Background" Value="#101010"/><Setter Property="CaretBrush" Value="White"/>
+      <Setter Property="Padding" Value="9" />
+      <Setter Property="BorderBrush" Value="#444444" />
+      <Setter Property="Margin" Value="0,6,0,10" />
+    </Style>
+    <Style TargetType="PasswordBox"><Setter Property="Foreground" Value="White"/><Setter Property="Background" Value="#101010"/><Setter Property="CaretBrush" Value="White"/>
+      <Setter Property="Padding" Value="9" />
+      <Setter Property="Margin" Value="0,6,0,10" />
+    </Style>
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="#161616"/><Setter Property="BorderBrush" Value="#303030"/><Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="18" />
+      <Setter Property="Margin" Value="0,0,0,16" />
+    </Style>
+    <Style x:Key="H" TargetType="TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+  </Window.Resources>
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="208" />
+      <ColumnDefinition />
+    </Grid.ColumnDefinitions>
+    <DockPanel Background="#101010">
+      <StackPanel DockPanel.Dock="Top" Margin="22,32,8,36" Orientation="Horizontal">
+        <Image Source="Oirva.ico" Width="34" Height="34" />
+        <TextBlock Text="Oirva" FontWeight="Bold" FontSize="24" Foreground="White" Margin="9,2,0,0" />
+      </StackPanel>
+      <StackPanel DockPanel.Dock="Bottom" Margin="23,20">
+        <TextBlock Text="OIRVA   /   1.2" FontWeight="Bold" Foreground="#AFAFAF" />
+        <Button x:Name="UpdateButton" Content="Buscar versión" Click="UpdateApp" Padding="6,9" FontSize="13"/><TextBlock x:Name="UpdateInfo" Foreground="#BBBBBB" FontSize="12"/>
+      </StackPanel>
+      <StackPanel x:Name="Nav" Margin="12,0,5,0">
+        <Button Tag="&#xE9D9;" Content="Monitor" Click="Navigate" />
+        <Button Tag="&#xE8D6;" Content="Sonidos" Click="Navigate" />
+        <Button Tag="&#xEA8F;" Content="Notificaciones" Click="Navigate" />
+        <Button Tag="&#xE713;" Content="Ajustes" Click="Navigate" />
+        <Button Tag="&#xE81C;" Content="Historial" Click="Navigate"/>
+      </StackPanel>
+    </DockPanel>
+    <DockPanel Grid.Column="1" Margin="24,20,22,10">
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
+        <Button DockPanel.Dock="Right" x:Name="Toggle" Click="ToggleRun" Style="{StaticResource Primary}" Tag="&#xE768;" Content="Iniciar escucha" />
+        <TextBlock x:Name="Heading" FontSize="28" FontWeight="SemiBold" />
+      </DockPanel>
+      <TextBlock DockPanel.Dock="Bottom" Foreground="#CFCFCF" x:Name="Note" Margin="0,7" />
+      <ScrollViewer VerticalScrollBarVisibility="Auto" x:Name="Scroll">
+        <Grid x:Name="Pages">
+          <StackPanel>
+            <Border x:Name="Welcome" Style="{StaticResource Card}" Padding="16,10">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Importar perfil" Click="ToImport"/>
+                <Button DockPanel.Dock="Right" Content="Añadir sonido" Click="AddAudio"/>
+                <TextBlock VerticalAlignment="Center" Text="Elige qué sonido detectar" FontWeight="SemiBold" FontSize="16"/>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Background="#141414">
+              <StackPanel>
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" x:Name="Db" Foreground="#FFFFFF" FontFamily="Consolas" FontSize="17" />
+                  <TextBlock x:Name="Status" FontSize="19" FontWeight="SemiBold" Foreground="White" />
+                </DockPanel>
+                <WrapPanel Margin="0,6,0,0">
+                  <CheckBox Content="Solo alerta local" x:Name="Local" Click="Quick" FontWeight="Bold" Margin="0,6,28,6"/>
+                  <CheckBox Content="Telegram" x:Name="QuickT" Click="Quick" Margin="0,6,24,6"/>
+                  <CheckBox Content="Discord" x:Name="QuickD" Click="Quick" Margin="0,6,24,6"/>
+                  <CheckBox Content="WhatsApp" x:Name="QuickW" Click="Quick" Margin="0,6,0,6"/>
+                </WrapPanel>
+                <TextBlock x:Name="DeviceLabel" Foreground="#BBBBBB" Margin="0,5,0,10" />
+                <Grid Height="116" ClipToBounds="True" Margin="0,4">
+                  <local:SignalPlot x:Name="Trace" Margin="0,0,0,24"/>
+                  <DockPanel VerticalAlignment="Bottom" TextElement.Foreground="#AFAFAF" TextElement.FontSize="12">
+                    <TextBlock DockPanel.Dock="Right" Text="Ahora"/>
+                    <TextBlock Text="Nivel de entrada · últimos 15 s"/>
+                  </DockPanel>
+                </Grid>
+                <UniformGrid Columns="3" Margin="0,13,0,0" TextElement.Foreground="White">
+                  <TextBlock x:Name="Score" />
+                  <TextBlock x:Name="Count" />
+                  <TextBlock x:Name="Uptime" TextAlignment="Right" />
+                </UniformGrid>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" x:Name="Listen" Content="Escuchar entrada" Click="MonitorAudio"/>
+                  <Button DockPanel.Dock="Right" Tag="&#xE72C;" Content="Actualizar" Click="Refresh" />
+                  <TextBlock Style="{StaticResource H}" Text="Entrada de audio" />
+                </DockPanel>
+                <ComboBox x:Name="Devices" Padding="9" Margin="0,7" SelectionChanged="PickDevice" />
+                <DockPanel Margin="0,6">
+                  <Button DockPanel.Dock="Right" Content="Restablecer" Click="ResetGain" Padding="10,5"/>
+                  <TextBlock x:Name="GainLabel" Width="164" VerticalAlignment="Center"/>
+                  <Slider x:Name="Gain" Minimum="-24" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="SetGain" Margin="8,0,15,0"/>
+                </DockPanel>
+                <TextBlock x:Name="Summary" Foreground="#BDBDBD" Margin="0,6" />
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Tag="&#xE74F;" Content="Silenciar alarma" Click="Mute" />
+                  <TextBlock Style="{StaticResource H}" Text="Detecciones recientes" />
+                </DockPanel>
+                <TextBlock x:Name="Empty" Text="Aún no hay detecciones." Foreground="#BDBDBD" Margin="0,6" />
+                <ListBox x:Name="Events" BorderThickness="0" MaxHeight="260" Margin="0,8" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <StackPanel>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Style="{StaticResource H}" Text="Sonidos que quieres detectar" />
+                <TextBlock Text="Se comparan todas las señales de la lista. Añade hasta 12 archivos MP3 o WAV de 1 a 120 segundos." />
+                <ListBox x:Name="Files" Height="165" Margin="0,15" Padding="8" />
+                <WrapPanel>
+                  <Button Content="+ Añadir audio" Click="AddAudio" Style="{StaticResource Primary}" />
+                  <Button Content="Escuchar" Click="Preview" />
+                  <Button Content="Quitar" Click="RemoveAudio" />
+                  <Button Content="Probar grabación" Click="TestClip" />
+                </WrapPanel>
+                <TextBlock Foreground="#BBBBBB" Margin="0,10,0,0" Text="La prueba analiza el archivo sin reproducirlo ni enviar alertas."/><TextBlock x:Name="Result" Margin="0,12,0,0" />
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Style="{StaticResource H}" Text="Alarma local" />
+                <CheckBox x:Name="PlaySound" Content="Reproducir al detectar" Click="SaveSound" />
+                <TextBlock x:Name="AlarmName" Margin="0,6" />
+                <WrapPanel>
+                  <Button Content="Elegir sonido" Click="ChooseAlarm" />
+                  <Button Content="Abrir carpeta local" Click="OpenLibrary" />
+                  <Button Content="Probar alarma" Click="PreviewAlarm" />
+                  <Button Content="Silenciar" Click="Mute" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <StackPanel>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Style="{StaticResource H}" Text="Canales de alerta" />
+                <TextBlock Text="Título del aviso" />
+                <TextBox x:Name="AlertTitle" MaxLength="120" />
+                <CheckBox Content="Telegram" x:Name="Telegram" />
+                <TextBlock Text="Token del bot" />
+                <PasswordBox x:Name="Token" />
+                <CheckBox Content="Discord" x:Name="Discord" />
+                <TextBlock Text="Webhook de Discord" />
+                <PasswordBox x:Name="Webhook" />
+                <CheckBox x:Name="WhatsApp" Content="WhatsApp Business · API de Meta"/>
+                <Expander Header="Configurar WhatsApp" Foreground="White" Margin="0,5,0,10">
+                  <StackPanel Margin="0,12">
+                    <TextBlock Text="Token de acceso"/><PasswordBox x:Name="WaToken"/>
+                    <TextBlock Text="ID del número de teléfono de Meta"/><TextBox x:Name="WaPhone"/>
+                    <TextBlock Text="Destinatario con prefijo internacional, solo dígitos"/><TextBox x:Name="WaRecipient"/>
+                    <TextBlock Text="Plantilla aprobada con un parámetro de texto en el cuerpo"/><TextBox x:Name="WaTemplate"/>
+                    <TextBlock Text="Código del idioma de la plantilla (por ejemplo, es)"/><TextBox x:Name="WaLanguage"/>
+                  </StackPanel>
+                </Expander>
+                <Button HorizontalAlignment="Left" Style="{StaticResource Primary}" Content="Guardar canales" Click="SaveChannels" />
+                <TextBlock x:Name="DeliveryInfo" Margin="0,10,0,0" />
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Style="{StaticResource H}" Text="Acceso de Telegram" />
+                <TextBlock x:Name="Audience" />
+                <ListBox x:Name="Users" Height="165" Margin="0,10" SelectionChanged="PickUser" />
+                <TextBlock Text="ID de usuario" />
+                <TextBox x:Name="UserId" />
+                <WrapPanel>
+                  <Button Content="Aprobar" Click="EditUser" />
+                  <Button Content="Bloquear" Click="EditUser" />
+                  <Button Content="Retirar" Click="EditUser" />
+                  <Button Content="Administrador" Click="EditUser" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <StackPanel>
+            <Border Style="{StaticResource Card}" x:Name="ImportPanel">
+              <StackPanel>
+                <TextBlock Style="{StaticResource H}" Text="Trasladar el perfil de producción" />
+                <TextBlock Text="Cierra el bot anterior antes de iniciar la escucha. Introduce la clave de traslado y selecciona el archivo .oirva. La importación carga los canales y deja la escucha pausada." />
+                <PasswordBox x:Name="KeyBox" />
+                <Button HorizontalAlignment="Left" Content="Abrir archivo .oirva" Click="Import" />
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Style="{StaticResource H}" Text="Inicio y segundo plano" />
+                <CheckBox x:Name="Startup" Content="Abrir e iniciar la escucha al iniciar sesión en Windows" Click="SetStartup" />
+                <TextBlock Text="Al cerrar la ventana, Oirva queda en la bandeja. Para detenerlo por completo, usa Salir en el icono de Oirva." Foreground="#BDBDBD" />
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Style="{StaticResource H}" Text="Detección" />
+                <TextBlock x:Name="SensitivityLabel" />
+                <Slider x:Name="Sensitivity" Minimum="50" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,10" />
+                <TextBlock x:Name="MatchesLabel" />
+                <Slider x:Name="Matches" Minimum="8" Maximum="40" TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,10" />
+                <TextBlock Text="Pausa entre alertas del mismo sonido (1 a 3600 segundos)" />
+                <TextBox x:Name="Cooldown" />
+                <TextBlock Text="Frecuencia de análisis" />
+                <ComboBox x:Name="Quality" Padding="8" Margin="0,6,0,12">
+                  <ComboBoxItem Content="Alta · cada 100 ms" />
+                  <ComboBoxItem Content="Equilibrada · cada 200 ms" />
+                  <ComboBoxItem Content="Ahorro · cada 500 ms" />
+                </ComboBox>
+                <Button Content="Aplicar ajustes" Style="{StaticResource Primary}" HorizontalAlignment="Left" Click="Apply" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <StackPanel>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock x:Name="PageInfo" Style="{StaticResource H}"/>
+                <WrapPanel>
+                  <Button Content="Más recientes" Click="PrevPage" x:Name="Prev"/>
+                  <Button Content="Más antiguas" Click="NextPage" x:Name="Next"/>
+                  <Button Content="Borrar selección" Click="DeleteOne"/>
+                  <Button Content="Limpiar todo" Click="ClearAll"/>
+                </WrapPanel>
+                <ListBox x:Name="AllEvents" Height="385" Margin="0,12,0,0"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+    </DockPanel>
+  </Grid>
+</Window>
