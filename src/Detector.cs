@@ -6,13 +6,19 @@ using System.IO;
 
 namespace Oirva;
 
-record Hit(string Name, double Score, int Matches);
+record Hit(string Name, double Score, int Matches, int Frames = 0, int Required = 1, int Span = 0, int Duration = 1)
+{
+    public bool Confirmed(int minimum, int threshold) => Matches >= minimum && Score >= threshold && Frames >= Required && Span >= Math.Ceiling(Duration * .85);
+}
 
 sealed class Detector
 {
     const int Size = 4096, Hop = 2048, Rate = 22050;
     static readonly float[] Hann = Enumerable.Range(0, Size).Select(i => (float)(.5 - .5 * Math.Cos(2 * Math.PI * i / (Size - 1)))).ToArray();
     readonly Dictionary<string, Dictionary<uint, List<int>>> library = new();
+    readonly Dictionary<string, float[][]> templates = new();
+    const int Bands = 512;
+    readonly float[] observed = new float[Bands];
     readonly Complex[] fft = new Complex[Size];
     readonly List<float[]> spectrum = new();
     readonly List<(int Time, int Bin)> peaks = new();
@@ -41,7 +47,7 @@ sealed class Detector
                 {
                     Array.Copy(clip, pos, frame, 0, frame.Length);
                     var hit = detector.Match(frame);
-                    if (hit.Matches >= profile.Minimum && hit.Score >= profile.Threshold)
+                    if (hit.Confirmed(profile.Minimum, profile.Threshold))
                     {
                         results[mode]++;
                         break;
@@ -56,10 +62,30 @@ sealed class Detector
             {
                 Array.Copy(other, i, frame, 0, frame.Length);
                 var hit = detector.Match(frame);
-                if (hit.Matches >= profile.Minimum && hit.Score >= profile.Threshold) errors++;
+                if (hit.Confirmed(profile.Minimum, profile.Threshold)) errors++;
                 negative++;
             }
         }
+        int rejected = 0, partialAlerts = 0;
+        for (int test = 0; test < 100; test++)
+        {
+            Array.Clear(frame);
+            int length = Rate + (test % 5) * 2205;
+            Array.Copy(signal, rng.Next(signal.Length - length), frame, rng.Next(frame.Length - length), length);
+            var hit = detector.Match(frame);
+            if (hit.Confirmed(profile.Minimum, profile.Threshold)) partialAlerts++;
+            else if (hit.Matches >= profile.Minimum && hit.Score >= profile.Threshold) rejected++;
+        }
+        if (partialAlerts > 0) throw new InvalidDataException("Recorte breve aceptado");
+        int shuffledAlerts = 0;
+        for (int test = 0; test < 100; test++)
+        {
+            int start = rng.Next(signal.Length - frame.Length);
+            for (int segment = 0; segment < 6; segment++)
+                Array.Copy(signal, start + (5 - segment) * 11025, frame, segment * 11025, 11025);
+            if (detector.Match(frame).Confirmed(profile.Minimum, profile.Threshold)) shuffledAlerts++;
+        }
+        if (shuffledAlerts > 0) throw new InvalidDataException("Secuencia alterada aceptada");
         var input = new BufferedWaveProvider(WaveFormat.CreateIeeeFloatWaveFormat(48000, 2)) { ReadFully = false };
         var resampler = new WdlResamplingSampleProvider(input.ToSampleProvider().ToMono(), 22050);
         var block = new float[4800];
@@ -85,9 +111,9 @@ sealed class Detector
         {
             samples.CopyTo(i, frame, 0, frame.Length);
             var hit = detector.Match(frame);
-            if (hit.Matches >= profile.Minimum && hit.Score >= profile.Threshold) liveHits++;
+            if (hit.Confirmed(profile.Minimum, profile.Threshold)) liveHits++;
         }
-        if (liveHits == 0) throw new InvalidDataException();
+        if (liveHits == 0 || errors > 0 || results.Any(count => count == 0)) throw new InvalidDataException();
         var ms = timer.ElapsedMilliseconds;
         timer.Restart();
         for (int i = 0; i < 1000; i++)
@@ -95,7 +121,7 @@ sealed class Detector
             Array.Copy(signal, (i * 479) % (signal.Length - frame.Length), frame, 0, frame.Length);
             detector.Match(frame);
         }
-        return $"Flujo 48 kHz estéreo {liveHits} ventanas positivas. Positivos {string.Join("/", results)} de 30 por nivel. Negativos {errors} de {negative}. Pruebas {ms} ms. Mil análisis {timer.ElapsedMilliseconds} ms. Destinatarios {profile.Admins.Union(profile.Verified).Union(profile.Extra).Count()}. Token presente {profile.Token.Length > 20}. Memoria administrada {GC.GetTotalMemory(true)}.";
+        return $"Desordenados {shuffledAlerts}/100. Recortes: {partialAlerts} alertas, {rejected} rechazadas. Flujo 48 kHz estéreo {liveHits} ventanas positivas. Positivos {string.Join("/", results)} de 30 por nivel. Negativos {errors} de {negative}. Pruebas {ms} ms. Mil análisis {timer.ElapsedMilliseconds} ms. Destinatarios {profile.Admins.Union(profile.Verified).Union(profile.Extra).Count()}. Token presente {profile.Token.Length > 20}. Memoria administrada {GC.GetTotalMemory(true)}.";
     }
 
     public static float[] Decode(string path)
@@ -167,8 +193,49 @@ sealed class Detector
             offsets.Add(t);
         }
         if (map.Count < 12) throw new InvalidDataException("Esta señal tiene muy pocos rasgos distintivos.");
-        library[Path.GetFileNameWithoutExtension(path)] = map;
+        string name = Path.GetFileNameWithoutExtension(path);
+        library[name] = map;
+        var template = new float[1 + (reference.Length - Size) / Hop][];
+        for (int i = 0; i < template.Length; i++)
+        {
+            template[i] = new float[Bands];
+            NormalizeBands(spectrum[i], template[i]);
+        }
+        templates[name] = template;
         spectrum.Clear();
+    }
+
+    static bool NormalizeBands(float[] power, float[] dest)
+    {
+        double total = 0;
+        for (int i = 0; i < Bands; i++)
+        {
+            int bin = 12 + i * 3;
+            float value = power[bin] + power[bin + 1] + power[bin + 2];
+            dest[i] = MathF.Sqrt(value);
+            total += value;
+        }
+        if (total < 100 || !double.IsFinite(total)) { Array.Clear(dest); return false; }
+        float scale = (float)(1 / Math.Sqrt(total));
+        for (int i = 0; i < Bands; i++) dest[i] *= scale;
+        return true;
+    }
+
+    (int Count, int Span) VerifySequence(float[][] template, int shift, int frames)
+    {
+        int count = 0, first = -1, last = -1;
+        for (int t = Math.Max(0, shift); t < Math.Min(frames, shift + template.Length); t++)
+        {
+            if (!NormalizeBands(spectrum[t], observed)) continue;
+            var expected = template[t - shift];
+            float similarity = 0;
+            for (int i = 0; i < Bands; i++) similarity += expected[i] * observed[i];
+            if (similarity < .86f) continue;
+            if (first < 0) first = t;
+            last = t;
+            count++;
+        }
+        return (count, last - first + 1);
     }
 
     public Hit Match(float[] data, Action<Hit>? onCandidate = null)
@@ -181,19 +248,23 @@ sealed class Detector
         foreach (var (name, map) in library)
         {
             votes.Clear();
-            int aligned = 0;
+            int aligned = 0, shift = 0;
             foreach (var (key, t) in hashes)
                 if (map.TryGetValue(key, out var offsets))
                     foreach (int offset in offsets)
                     {
                         int n = votes.GetValueOrDefault(t - offset) + 1;
                         votes[t - offset] = n;
-                        aligned = Math.Max(aligned, n);
+                        if (n > aligned) { aligned = n; shift = t - offset; }
                     }
             double score = aligned * 100 / Math.Max(1, Math.Min(hashes.Count, map.Count) * .08);
             if (aligned >= 12) score *= 1.4;
             if (aligned >= 18) score *= 1.6;
-            var candidate = new Hit(name, Math.Min(100, score), aligned);
+            var template = templates[name];
+            int frames = 1 + (data.Length - Size) / Hop;
+            int required = (int)Math.Ceiling(.70 * Math.Min(frames, template.Length));
+            var (verified, span) = aligned >= 8 ? VerifySequence(template, shift, frames) : (0, 0);
+            var candidate = new Hit(name, Math.Min(score, 100), aligned, verified, required, span, Math.Min(frames, template.Length));
             if (aligned > best.Matches) best = candidate;
             if (aligned > 0) onCandidate?.Invoke(candidate);
         }
@@ -329,12 +400,12 @@ sealed class Listener
                     since += n;
                     if (filled < ring.Length || since < Interval * 22.05) continue;
                     since %= (int)Math.Round(Interval * 22.05);
-                    if (Level < .002) { Current = new("", 0, 0); continue; }
+                    if (Level < .002) { Current = Silent; continue; }
                     Array.Copy(ring, pos, frame, 0, ring.Length - pos);
                     Array.Copy(ring, 0, frame, ring.Length - pos, pos);
                     Current = detector.Match(frame, candidate =>
                     {
-                        if (candidate.Matches >= Minimum && candidate.Score >= Sensitivity) notify(candidate);
+                        if (candidate.Confirmed(Minimum, Sensitivity)) notify(candidate);
                     });
                 }
             }

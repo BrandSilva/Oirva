@@ -42,11 +42,21 @@ sealed class Journal : IDisposable
         command.CommandText = sql;
         return command;
     }
-    public void Add(string line, SqliteTransaction? tx = null)
+    public long Add(string line, SqliteTransaction? tx = null)
     {
         using var cmd = Command("INSERT INTO history(payload) VALUES($data)");
         cmd.Transaction = tx;
         cmd.Parameters.AddWithValue("$data", ProtectedData.Protect(Encoding.UTF8.GetBytes(line), null, DataProtectionScope.CurrentUser));
+        cmd.ExecuteNonQuery();
+        using var identity = Command("SELECT last_insert_rowid()");
+        identity.Transaction = tx;
+        return Convert.ToInt64(identity.ExecuteScalar());
+    }
+    public void Revise(long id, string text)
+    {
+        using var cmd = Command("UPDATE history SET payload=$data WHERE id=$id");
+        cmd.Parameters.AddWithValue("$data", ProtectedData.Protect(Encoding.UTF8.GetBytes(text), null, DataProtectionScope.CurrentUser));
+        cmd.Parameters.AddWithValue("$id", id);
         cmd.ExecuteNonQuery();
     }
     public int Count()

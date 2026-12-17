@@ -45,7 +45,11 @@ static class SelfCheck
             using (var store = new Journal(Profile.Read()))
             {
                 if (store.Count() != 302 || store.Read(6).Count != 2) throw new InvalidDataException();
-                store.Delete(store.Read(0)[0].Id);
+                long latest = store.Read(0)[0].Id;
+                store.Revise(latest, "Error de audio");
+                if (store.Read(0)[0].Text != "Error de audio") throw new InvalidDataException();
+                store.Delete(latest);
+                store.Revise(latest, "Fallo tardío");
                 if (store.Count() != 301) throw new InvalidDataException();
                 store.Delete();
             }

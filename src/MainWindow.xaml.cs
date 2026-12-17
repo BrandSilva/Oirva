@@ -18,7 +18,10 @@ public partial class MainWindow : Window
     Listener? live;
     CancellationTokenSource? capture, bot;
     readonly Delivery delivery = new();
-    readonly MediaPlayer player = new();
+    readonly MediaPlayer player = new() { Volume = 1 };
+    bool playingAlarm;
+    string? alarmEntry;
+    long alarmId;
     readonly Forms.NotifyIcon tray = new();
     readonly Dictionary<string, long> sent = new();
     readonly DispatcherTimer timer = new();
@@ -50,7 +53,8 @@ public partial class MainWindow : Window
         tray.ContextMenuStrip.Items.Add("Salir", null, (_, _) => { exit = true; Close(); });
         Closing += (_, e) => { if (!exit) { e.Cancel = true; Hide(); } };
         Closed += (_, _) => { if (gainTimer.IsEnabled) Save(); Stop(); bot?.Cancel(); tray.Dispose(); player.Close(); journal.Dispose(); };
-        player.MediaFailed += (_, _) => Note.Text = "No se pudo reproducir el audio seleccionado.";
+        player.MediaFailed += (_, _) => PlaybackFailed();
+        player.MediaEnded += (_, _) => playingAlarm = false;
         Populate();
         ImportPanel.Visibility = p.Files.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (firstOpen && !Offline && p.Files.Count > 0)
@@ -110,7 +114,7 @@ public partial class MainWindow : Window
                     DeviceLabel.Text = "Indicativo de radio.wav   ·   Señal de apertura.mp3";
                     Devices.SelectedIndex = 1;
                     Db.Text = "-18,4 dBFS";
-                    Score.Text = "Similitud   98 %";
+                    Score.Text = "Tramos válidos   29/31";
                     Count.Text = "Coincidencias   34";
                     Uptime.Text = "00:42:15";
                     Summary.Text = "2 referencias   ·   Umbral 85 %   ·   Pausa 30 s   ·   Reconexiones 0";
@@ -223,7 +227,7 @@ public partial class MainWindow : Window
         DeviceLabel.Text = p.Files.Count == 0 ? "Sin sonidos configurados" : string.Join("   ·   ", p.Files.Take(3));
         double db = 20 * Math.Log10(Math.Max(.0001, live?.Level ?? 0));
         Db.Text = (live?.Clipped == true ? "Saturación   " : "") + $"{db:F1} dBFS";
-        Score.Text = $"Similitud   {hit?.Score ?? 0:F0} %";
+        Score.Text = $"Tramos válidos   {hit?.Frames ?? 0}/{hit?.Duration ?? 31}";
         Count.Text = $"Coincidencias   {hit?.Matches ?? 0}";
         Uptime.Text = live == null ? "00:00:00" : TimeSpan.FromMilliseconds(Environment.TickCount64 - began).ToString(@"d\.hh\:mm\:ss");
         Summary.Text = $"{p.Files.Count} {(p.Files.Count == 1 ? "referencia" : "referencias")}   ·   Umbral {p.Threshold} %   ·   Pausa {p.Pause} s   ·   Reconexiones {live?.Recoveries ?? 0}";
@@ -314,11 +318,14 @@ public partial class MainWindow : Window
         if (sent.TryGetValue(hit.Name, out long last) && now - last < p.Pause * 1000L) return;
         sent[hit.Name] = now;
         string text = $"{DateTime.Now:dd/MM/yyyy HH:mm:ss}   ·   {hit.Name}   ·   {hit.Score:F0} %   ·   {hit.Matches} coincidencias";
+        text += $"   ·   {hit.Frames}/{hit.Duration} tramos";
         if (p.LocalOnly) text += "   ·   Local";
-        try { journal.Add(text); History(); }
+        if (!p.Sound && !p.LocalOnly) text += "   ·   Alarma local desactivada";
+        long entryId = 0;
+        try { entryId = journal.Add(text); History(); }
         catch { Note.Text = "No se pudo guardar la detección. Revisa el disco."; }
+        if (p.Sound || p.LocalOnly) Alarm(entryId, text);
         if (!Offline) delivery.Alert(p, p.Title + "\n" + text);
-        if (p.Sound || p.LocalOnly) Alarm();
         tray.ShowBalloonTip(4000, p.Title, text, Forms.ToolTipIcon.Info);
     }
     string? SelectFile(string filter = "Audio|*.mp3;*.wav")
@@ -358,13 +365,36 @@ public partial class MainWindow : Window
     {
         if (Files.SelectedItem is string name) { p.Files.Remove(name); Changed(); }
     }
-    void Play(string name)
+    void Play(string name, bool alarm = false)
     {
-        player.Stop();
-        player.Open(new Uri(Profile.Media(name)));
-        player.Play();
+        player.Close();
+        playingAlarm = alarm;
+        try
+        {
+            var file = Profile.Media(name);
+            if (!File.Exists(file)) throw new FileNotFoundException();
+            player.Open(new Uri(file));
+            player.Play();
+        }
+        catch { PlaybackFailed(); }
     }
-    void Alarm() { if (p.Alarm == "") System.Media.SystemSounds.Exclamation.Play(); else Play(p.Alarm); }
+    void Alarm(long id = 0, string? text = null)
+    {
+        alarmId = id;
+        alarmEntry = text;
+        if (p.Alarm == "") System.Media.SystemSounds.Exclamation.Play();
+        else Play(p.Alarm, true);
+    }
+    void PlaybackFailed()
+    {
+        if (!playingAlarm) { Note.Text = "No se pudo reproducir el audio seleccionado."; return; }
+        playingAlarm = false;
+        Note.Text = "Falló la alarma elegida. Se solicitó el sonido de Windows.";
+        System.Media.SystemSounds.Exclamation.Play();
+        if (alarmId == 0 || alarmEntry == null) return;
+        try { journal.Revise(alarmId, alarmEntry + "   ·   Falló el audio local"); History(); }
+        catch { Note.Text += " Error al registrar el fallo."; }
+    }
     void Preview(object sender, RoutedEventArgs e) { if (Files.SelectedItem is string name) Play(name); }
     void OpenLibrary(object sender, RoutedEventArgs e)
     {
@@ -406,12 +436,15 @@ public partial class MainWindow : Window
                 for (int i = 0; i <= Math.Max(0, data.Length - frame.Length); i += 2205)
                 {
                     Array.Copy(data, i, frame, 0, Math.Min(frame.Length, data.Length - i));
-                    var h = d.Match(frame);
+                    Hit? confirmed = null;
+                    var h = d.Match(frame, candidate => { if (candidate.Confirmed(p.Minimum, p.Threshold)) confirmed = candidate; });
+                    if (confirmed != null) return confirmed;
                     if (h.Matches > best.Matches) best = h;
                 }
                 return best;
             });
-            Result.Text = $"{(best.Matches >= p.Minimum && best.Score >= p.Threshold ? "Detectado" : "Bajo el umbral")} · {best.Name} · {best.Score:F0} % · {best.Matches} coincidencias";
+            Result.Text = best.Matches == 0 ? "Sin coincidencias." :
+                $"{(best.Confirmed(p.Minimum, p.Threshold) ? "Detectado" : "Sin confirmar")} · {best.Name} · {best.Frames}/{best.Duration} tramos · {best.Matches} coincidencias";
         }
         catch { Result.Text = "Comprueba el archivo y su duración (1 a 120 segundos)."; }
         finally { ((Button)sender).IsEnabled = true; }

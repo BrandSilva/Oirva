@@ -17,7 +17,7 @@ Oirva escucha una entrada de audio y reconoce fragmentos de grabaciones que tú 
 ## Uso diario
 
 - **Nivel y ganancia.** El ajuste de −24 a +30 dB actúa sobre las muestras que recibe el detector. Si aparece «Saturación», reduce la ganancia. Escuchar entrada reproduce el micrófono o la línea en la salida predeterminada. Usa auriculares para evitar acoples. El audio del sistema ya se reproduce en su salida.
-- **Detección.** Oirva compara picos de frecuencia y su separación temporal en ventanas de tres segundos. La similitud mide la coincidencia de huellas, no una probabilidad. El umbral, el mínimo de coincidencias y el intervalo de análisis se pueden ajustar. La pausa entre alertas se aplica por sonido.
+- **Detección.** Oirva compara picos de frecuencia y su separación temporal en ventanas de tres segundos. Las huellas proponen un fragmento. Antes de avisar, Oirva comprueba cómo cambian las frecuencias a lo largo del fragmento. El monitor indica cuántos tramos coinciden con la referencia. El porcentaje de huellas por sí solo no basta para emitir una alerta. El umbral, el mínimo de coincidencias y el intervalo de análisis se pueden ajustar. La pausa entre alertas se aplica por sonido.
 - **Segundo plano.** Al cerrar la ventana, el proceso sigue disponible desde la bandeja. Para terminarlo, selecciona **Salir**. El inicio con Windows abre el monitor al iniciar sesión. La aplicación vuelve a intentar la captura si desaparece la entrada.
 - **Privacidad.** El perfil y las detecciones se protegen con DPAPI para el usuario de Windows. Los audios de referencia se copian en la carpeta local de Oirva. Los avisos externos incluyen el título y los datos de la detección. El programa consulta GitHub al arrancar y cada seis horas para buscar actualizaciones.
 
